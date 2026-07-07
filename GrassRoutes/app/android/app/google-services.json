@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "452820338291",
+    "project_id": "grassroutes-c72a6",
+    "storage_bucket": "grassroutes-c72a6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:452820338291:android:0a2e757226e9d583730c06",
+        "android_client_info": {
+          "package_name": "com.reagco.grassroutes"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBZRQki1s9OKdRRIJb0CPYGL72AoH3APik"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

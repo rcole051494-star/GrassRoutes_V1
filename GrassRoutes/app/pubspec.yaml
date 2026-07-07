@@ -1,0 +1,52 @@
+name: grassroutes
+description: "A premium, zero-PII community connections application with E2EE."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # State Management & Routing
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.0.0
+  
+  # UI & Design System
+  google_fonts: ^6.2.1
+  flutter_svg: ^2.0.10
+  cached_network_image: ^3.3.1
+  flutter_animate: ^4.5.0
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
+  
+  # Backend & Auth (Firebase)
+  firebase_core: ^2.32.0
+  firebase_auth: ^4.19.4
+  cloud_firestore: ^4.17.5
+  
+  # Security (E2EE & Universal KYC)
+  cryptography: ^2.7.0
+  flutter_secure_storage: ^9.2.1
+  
+  # Payments & microtransactions
+  flutter_stripe: ^10.1.1
+  
+  # Utilities
+  uuid: ^4.4.0
+  intl: ^0.19.0
+  timeago: ^3.7.1
+  cloud_functions: ^4.7.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/icons/

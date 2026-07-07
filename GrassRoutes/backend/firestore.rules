@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Ensures the user has passed Stripe Identity KYC
+    function isVerifiedUser() {
+      return isSignedIn() &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.kycVerified == true;
+    }
+
+    // Deterministic 1:1 chat id (sorted uid pair) so rules can check
+    // "does a chat already exist between these two people" via exists(),
+    // without needing a query. NOTE: this only supports 1:1 DMs.
+    function chatIdFor(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    // "Contact has been made": true once at least one message has actually
+    // been sent between the caller and otherUid — not merely once a chat
+    // thread has been opened. lastMessageAt is set by the client the moment
+    // the first message is written (see chats/{chatId} update rule below).
+    function hasContactWith(otherUid) {
+      let chatPath = /databases/$(database)/documents/chats/$(chatIdFor(request.auth.uid, otherUid));
+      return isSignedIn() &&
+             exists(chatPath) &&
+             get(chatPath).data.lastMessageAt != null;
+    }
+
+    // --- Users Collection (public doc: role, publicKey, orgName for businesses, etc.) ---
+    match /users/{userId} {
+      allow read: if isSignedIn();
+
+      // Owner can update their own profile, but can never touch KYC status
+      // or credit balances directly — those are only ever written by
+      // Cloud Functions via the Admin SDK (which bypasses these rules).
+      allow write: if isOwner(userId) &&
+                   !request.resource.data.diff(resource.data).affectedKeys()
+                     .hasAny(['kycVerified', 'postCredits', 'extraPostsRemaining']);
+
+      // --- Protected: real legal name from KYC ---
+      // Readable by the owner, or by anyone who has an active chat with them.
+      // This is the actual mechanism for "name becomes visible when contact is made."
+      match /private/profile {
+        allow read: if isOwner(userId) || hasContactWith(userId);
+        allow write: if false; // written ONLY by Cloud Functions, after Stripe Identity KYC
+      }
+    }
+
+    // --- Posts / Community Feed ---
+    match /posts/{postId} {
+      // Anyone verified can read the feed
+      allow read: if isVerifiedUser();
+      
+      // Verified users can create posts.
+      allow create: if isVerifiedUser() 
+                    && request.resource.data.authorId == request.auth.uid;
+                    
+      // Only the author can edit or delete their post
+      allow update, delete: if isVerifiedUser() && resource.data.authorId == request.auth.uid;
+    }
+
+    // --- E2EE Chats (1:1 only, deterministic id) ---
+    match /chats/{chatId} {
+      // On create, `resource` does not exist yet — must check request.resource
+      // instead, and enforce that the doc id actually matches the two members
+      // (so a client can't create a chat under an arbitrary id). Also enforce
+      // lastMessageAt starts as null: no name reveal until a real message
+      // has been sent.
+      allow create: if isVerifiedUser() &&
+                    request.auth.uid in request.resource.data.members &&
+                    request.resource.data.members.size() == 2 &&
+                    request.resource.data.lastMessageAt == null &&
+                    chatId == chatIdFor(request.resource.data.members[0], request.resource.data.members[1]);
+
+      // Reads: any member, any time (so both parties can see the thread exists).
+      allow read: if isVerifiedUser() && request.auth.uid in resource.data.members;
+
+      // Updates: a member may only ever bump lastMessageAt — they can't
+      // rewrite `members` or anything else on an existing chat doc.
+      allow update: if isVerifiedUser() && request.auth.uid in resource.data.members &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageAt']);
+
+      // Messages Subcollection (Contains encrypted blobs)
+      match /messages/{messageId} {
+        // A user can read/write messages ONLY if they are a member of the parent chat
+        allow read, write: if isVerifiedUser() && 
+                           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
+      }
+    }
+  }
+}
